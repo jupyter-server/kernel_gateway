@@ -171,7 +171,7 @@ paths:
       responses:
         200:
           description: The connection will be upgraded to a websocket.
-  /kernels/{kernel_id}/interrupt:
+  /api/kernels/{kernel_id}/interrupt:
     parameters:
       - $ref: "#/parameters/kernel"
     post:
@@ -181,7 +181,7 @@ paths:
       responses:
         204:
           description: Kernel interrupted
-  /kernels/{kernel_id}/restart:
+  /api/kernels/{kernel_id}/restart:
     parameters:
       - $ref: "#/parameters/kernel"
     post:

@@ -222,7 +222,7 @@
         }
       }
     },
-    "/kernels/{kernel_id}/interrupt": {
+    "/api/kernels/{kernel_id}/interrupt": {
       "parameters": [
         {
           "$ref": "#/parameters/kernel"
@@ -238,7 +238,7 @@
         }
       }
     },
-    "/kernels/{kernel_id}/restart": {
+    "/api/kernels/{kernel_id}/restart": {
       "parameters": [
         {
           "$ref": "#/parameters/kernel"
