@@ -32,7 +32,7 @@ class SessionManager(LoggingConfigurable):
         super().__init__(**kwargs)
         self.kernel_manager = kernel_manager
         self._sessions = []
-        self._columns = ["session_id", "path", "kernel_id"]
+        self._columns = ["session_id", "path", "name", "type", "kernel_id"]
 
     def session_exists(self, path, *args, **kwargs) -> bool:
         """Checks to see if the session with the given path value exists.
@@ -53,7 +53,7 @@ class SessionManager(LoggingConfigurable):
         return str(uuid.uuid4())
 
     async def create_session(
-        self, path=None, kernel_name=None, kernel_id=None, *args, **kwargs
+        self, path=None, name=None, type=None, kernel_name=None, kernel_id=None, *args, **kwargs
     ) -> dict:
         """Creates a session and returns its model.
 
@@ -63,6 +63,10 @@ class SessionManager(LoggingConfigurable):
         ----------
         path : str
             Path value to store in the session metadata
+        name : str, optional
+            Name of the session (e.g. notebook filename)
+        type : str, optional
+            Type of the session (e.g. 'notebook' or 'console')
         kernel_name : str
             Kernel spec name
         kernel_id : str
@@ -76,9 +80,11 @@ class SessionManager(LoggingConfigurable):
         session_id = self.new_session_id()
         # allow nbm to specify kernels cwd
         kernel_id = await self.kernel_manager.start_kernel(path=path, kernel_name=kernel_name)
-        return self.save_session(session_id, path=path, kernel_id=kernel_id)
+        return self.save_session(session_id, path=path, name=name, type=type, kernel_id=kernel_id)
 
-    def save_session(self, session_id, path=None, kernel_id=None, *args, **kwargs) -> dict:
+    def save_session(
+        self, session_id, path=None, name=None, type=None, kernel_id=None, *args, **kwargs
+    ) -> dict:
         """Saves the metadata for the session with the given `session_id`.
 
         Given a `session_id` (and any other of the arguments), this method
@@ -90,15 +96,27 @@ class SessionManager(LoggingConfigurable):
             UUID for the session; this method must be given a session_id
         path : str
             Path for the given notebook
+        name : str, optional
+            Name for the session
+        type : str, optional
+            Type of the session (e.g. 'notebook' or 'console')
         kernel_id : str
             ID for the kernel associated with this session
 
         Returns
         -------
         dict
-            Session model with `session_id`, `path`, and `kernel_id` keys
+            Session model with `id`, `path`, `name`, `type`, and `kernel` keys
         """
-        self._sessions.append({"session_id": session_id, "path": path, "kernel_id": kernel_id})
+        self._sessions.append(
+            {
+                "session_id": session_id,
+                "path": path,
+                "name": name,
+                "type": type,
+                "kernel_id": kernel_id,
+            }
+        )
 
         return self.get_session(session_id=session_id)
 
@@ -197,6 +215,12 @@ class SessionManager(LoggingConfigurable):
         if "path" in kwargs:
             row["path"] = kwargs["path"]
 
+        if "name" in kwargs:
+            row["name"] = kwargs["name"]
+
+        if "type" in kwargs:
+            row["type"] = kwargs["type"]
+
         if "kernel_id" in kwargs:
             row["kernel_id"] = kwargs["kernel_id"]
 
@@ -208,9 +232,8 @@ class SessionManager(LoggingConfigurable):
         Parameters
         ----------
         row : dict
-            Maps `id` to `session_id`, `notebook` to a dict containing the
-            `path`, and `kernel` to the kernel model looked up using the
-            `kernel_id`
+            Maps `session_id`, `path`, `name`, `type`, and `kernel_id` to
+            values for the session model
         """
         if row["kernel_id"] not in self.kernel_manager:
             # The kernel was killed or died without deleting the session.
@@ -219,11 +242,18 @@ class SessionManager(LoggingConfigurable):
             self._sessions.remove(row)
             raise KeyError
 
+        name = row.get("name")
+        session_type = row.get("type")
         model = {
             "id": row["session_id"],
-            "notebook": {"path": row["path"]},
+            "path": row["path"],
+            "name": name,
+            "type": session_type,
             "kernel": self.kernel_manager.kernel_model(row["kernel_id"]),
         }
+        if session_type == "notebook" or session_type is None:
+            # Provide the deprecated API for notebook sessions (and legacy rows without type).
+            model["notebook"] = {"path": row["path"], "name": name}
         return model
 
     def list_sessions(self, *args, **kwargs) -> List:
