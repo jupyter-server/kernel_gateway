@@ -91,7 +91,7 @@ class SessionHandler(
                     )
                     changes["kernel_id"] = kernel_id
                 except Exception as e:
-                    msg = "The '%s' kernel could not be started: %s" % (kernel_name, repr(str(e)))
+                    msg = f"The '{kernel_name}' kernel could not be started: {str(e)!r}"
                     status_msg = "Error starting kernel %s" % kernel_name
                     self.log.error("Error starting kernel: %s", kernel_name)
                     self.set_status(501)
