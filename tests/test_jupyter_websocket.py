@@ -404,6 +404,55 @@ class TestDefaults:
         sessions = json_decode(response.body)
         assert len(sessions) == 0
 
+    async def test_get_and_patch_session(self, jp_fetch, jp_web_app):
+        """GET and PATCH /api/sessions/<id> should work with the sync SessionManager."""
+        jp_web_app.settings["kg_list_kernels"] = True
+
+        response = await jp_fetch(
+            "api",
+            "sessions",
+            method="POST",
+            body='{"id":"any","notebook":{"path":"anywhere"},"kernel":{"name":"python"}}',
+        )
+        assert response.code == 201
+        created = json_decode(response.body)
+        session_id = created["id"]
+
+        # GET /api/sessions/<id>
+        response = await jp_fetch("api", "sessions", session_id, method="GET")
+        assert response.code == 200
+        fetched = json_decode(response.body)
+        assert fetched["id"] == session_id
+        assert fetched["kernel"]["id"] == created["kernel"]["id"]
+
+        # PATCH /api/sessions/<id> updates path without returning 500
+        response = await jp_fetch(
+            "api",
+            "sessions",
+            session_id,
+            method="PATCH",
+            body='{"notebook":{"path":"renamed.ipynb"}}',
+        )
+        assert response.code == 200
+        patched = json_decode(response.body)
+        assert patched["id"] == session_id
+        assert patched["notebook"]["path"] == "renamed.ipynb"
+
+        # PATCH /api/sessions/<id> with missing session returns 404 JSON error
+        with pytest.raises(HTTPClientError) as exc_info:
+            await jp_fetch(
+                "api",
+                "sessions",
+                "does-not-exist",
+                method="PATCH",
+                body='{"path":"missing.ipynb"}',
+            )
+        assert exc_info.value.response.code == 404
+
+        # Clean up
+        response = await jp_fetch("api", "sessions", session_id, method="DELETE")
+        assert response.code == 204
+
     async def test_json_errors(self, jp_fetch):
         """Handlers should always return JSON errors."""
         # A handler that we override
