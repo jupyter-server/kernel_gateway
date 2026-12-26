@@ -386,6 +386,10 @@ class TestDefaults:
         )
         assert response.code == 201
         session = json_decode(response.body)
+        assert session["path"] == "anywhere"
+        assert session["name"] is None
+        assert session["type"] == "notebook"
+        assert session["notebook"] == {"path": "anywhere", "name": None}
 
         # Check the list again
         response = await jp_fetch("api", "sessions", method="GET")
@@ -393,9 +397,56 @@ class TestDefaults:
         sessions = json_decode(response.body)
         assert len(sessions) == 1
         assert sessions[0]["id"] == session["id"]
+        assert sessions[0]["path"] == "anywhere"
+        assert sessions[0]["name"] is None
+        assert sessions[0]["type"] == "notebook"
+        assert sessions[0]["notebook"] == {"path": "anywhere", "name": None}
 
         # Delete the session
         response = await jp_fetch("api", "sessions", session["id"], method="DELETE")
+        assert response.code == 204
+
+        # Modern session payload with top-level path, name, and non-notebook type
+        response = await jp_fetch(
+            "api",
+            "sessions",
+            method="POST",
+            body='{"path":"work/c.py","name":"c.py","type":"console","kernel":{"name":"python"}}',
+        )
+        assert response.code == 201
+        console_session = json_decode(response.body)
+        assert console_session["path"] == "work/c.py"
+        assert console_session["name"] == "c.py"
+        assert console_session["type"] == "console"
+        assert "notebook" not in console_session
+
+        response = await jp_fetch("api", "sessions", console_session["id"], method="DELETE")
+        assert response.code == 204
+
+        # Modern notebook session payload preserves both top-level fields and legacy notebook key
+        response = await jp_fetch(
+            "api",
+            "sessions",
+            method="POST",
+            body='{"path":"work/a.ipynb","name":"a.ipynb","type":"notebook","kernel":{"name":"python"}}',
+        )
+        assert response.code == 201
+        nb_session = json_decode(response.body)
+        assert nb_session["path"] == "work/a.ipynb"
+        assert nb_session["name"] == "a.ipynb"
+        assert nb_session["type"] == "notebook"
+        assert nb_session["notebook"] == {"path": "work/a.ipynb", "name": "a.ipynb"}
+
+        # update_session updates top-level path, name, and type
+        sm = jp_web_app.settings["session_manager"]
+        sm.update_session(nb_session["id"], path="work/b.ipynb", name="b.ipynb", type="notebook")
+        updated = sm.get_session(session_id=nb_session["id"])
+        assert updated["path"] == "work/b.ipynb"
+        assert updated["name"] == "b.ipynb"
+        assert updated["type"] == "notebook"
+        assert updated["notebook"] == {"path": "work/b.ipynb", "name": "b.ipynb"}
+
+        response = await jp_fetch("api", "sessions", nb_session["id"], method="DELETE")
         assert response.code == 204
 
         # Make sure the list is empty
