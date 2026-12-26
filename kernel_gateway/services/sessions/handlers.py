@@ -7,9 +7,9 @@ import json
 
 import jupyter_server.services.sessions.handlers as server_handlers
 import tornado
+from jupyter_client.jsonutil import json_default
 from jupyter_core.utils import ensure_async
 from jupyter_server.auth.decorator import authorized
-from jupyter_client.jsonutil import json_default
 
 from ...mixins import CORSMixin, JSONErrorsMixin, TokenAuthorizationMixin
 
